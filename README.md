@@ -58,3 +58,13 @@ python -m unittest -v
 python -m bandit app.py
 python -m pip_audit --strict --no-deps --disable-pip -r requirements.txt
 ~~~
+
+### Результаты CI
+
+Скриншоты итоговых строк журнала из [успешного запуска № 1](https://github.com/Ara1826/secure-notes-api-lab1/actions/runs/49101371737).
+
+![Bandit и pip-audit](evidence/actions-checks.png)
+
+![OWASP Dependency-Check](evidence/actions-odc.png)
+
+Dependency-Check сопоставил PyJWT с CVE-2025-45770. В записи NVD указан проект lcobucci/jwt для PHP, поэтому совпадение для Python-пакета PyJWT ложное. [Запись NVD](https://nvd.nist.gov/vuln/detail/CVE-2025-45770).
