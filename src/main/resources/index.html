@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Личные заметки</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #f5f3ed; color: #242824; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: min(940px, 100% - 32px); margin: clamp(32px, 8vh, 85px) auto; }
+  h1 { font: 600 clamp(38px, 7vw, 64px)/1.08 Georgia, serif; margin: 0 0 28px; }
+  h2 { font-size: 19px; margin: 0 0 18px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  section, aside { background: #fffefa; border: 1px solid #deded3; border-radius: 14px; padding: 24px; }
+  label { display: block; font-weight: 600; margin-bottom: 5px; }
+  input, textarea { display: block; width: 100%; padding: 10px 12px; margin: 0 0 14px; border: 1px solid #aeb8af; border-radius: 7px; color: inherit; background: #fff; font: inherit; }
+  textarea { min-height: 110px; resize: vertical; }
+  button { font: 600 15px system-ui, sans-serif; color: white; background: #254f3d; border: 1px solid #254f3d; padding: 10px 15px; border-radius: 7px; cursor: pointer; }
+  button.secondary { color: #254f3d; background: transparent; }
+  button:disabled { opacity: .55; cursor: wait; }
+  :focus-visible { outline: 2px solid #254f3d; outline-offset: 3px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .toolbar h2 { overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  #status { margin: 14px 0 0; color: #514d42; }
+  #status:empty { display: none; }
+  #notes, #requests { padding: 0; margin: 14px 0 0; list-style: none; }
+  #notes li { padding: 12px 0; border-top: 1px solid #deded3; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #requests li { border-top: 1px solid #deded3; padding: 8px 0; font: 13px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
+  .muted { color: #545950; }
+  @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Личные заметки</h1>
+  <div class="layout">
+    <section>
+      <form id="login">
+        <h2>Вход</h2>
+        <label for="username">Логин</label>
+        <input id="username" name="login" maxlength="100" required autocomplete="username">
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+        <button>Войти</button>
+      </form>
+      <div id="workspace" hidden>
+        <div class="toolbar"><h2 id="account">Мои заметки</h2><button id="logout" type="button" class="secondary">Выйти</button></div>
+        <form id="compose">
+          <label for="note">Новая заметка</label>
+          <textarea id="note" name="text" maxlength="500" required></textarea>
+          <div class="actions">
+            <button>Сохранить</button>
+            <button id="refresh" type="button" class="secondary">Обновить список</button>
+          </div>
+        </form>
+        <p id="empty" class="muted" hidden>Заметок пока нет.</p>
+        <ul id="notes"></ul>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+    <aside aria-labelledby="request-title">
+      <div class="toolbar"><h2 id="request-title">Запросы к серверу</h2></div>
+      <button id="anonymous" type="button" class="secondary">Проверить без входа</button>
+      <ol id="requests" aria-live="polite"></ol>
+    </aside>
+  </div>
+</main>
+<script>
+  const login = document.getElementById('login');
+  const workspace = document.getElementById('workspace');
+  const compose = document.getElementById('compose');
+  const notes = document.getElementById('notes');
+  const requests = document.getElementById('requests');
+  const status = document.getElementById('status');
+  const empty = document.getElementById('empty');
+  let token = '';
+
+  function signOut() {
+    token = '';
+    login.reset();
+    compose.reset();
+    notes.replaceChildren();
+    workspace.hidden = true;
+    login.hidden = false;
+  }
+
+  async function api(method, path, body, authenticated = false) {
+    const headers = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (authenticated) headers.Authorization = 'Bearer ' + token;
+    const response = await fetch(path, {method, headers, body: JSON.stringify(body)});
+    const event = document.createElement('li');
+    event.textContent = method + ' ' + path + ' → ' + response.status;
+    requests.prepend(event);
+    if (requests.children.length > 10) requests.lastElementChild.remove();
+    if (!response.ok) {
+      if (response.status === 401 && authenticated) {
+        signOut();
+        throw Error('Сеанс закончился. Войди снова.');
+      }
+      if (response.status === 401 && path === '/auth/login') throw Error('Проверь логин и пароль.');
+      throw Error('Запрос отклонён. Код ' + response.status + '.');
+    }
+    return response.json();
+  }
+
+  async function loadNotes() {
+    const data = await api('GET', '/api/data', undefined, true);
+    const decoded = {'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"};
+    notes.replaceChildren(...data.notes.map(note => {
+      const item = document.createElement('li');
+      item.textContent = note.text.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => decoded[entity]);
+      return item;
+    }));
+    empty.hidden = data.notes.length > 0;
+  }
+
+  async function perform(action) {
+    const buttons = [...document.querySelectorAll('button')];
+    buttons.forEach(button => button.disabled = true);
+    status.textContent = '';
+    try { await action(); }
+    catch (error) { status.textContent = error.message || 'Ошибка соединения с сервером.'; }
+    finally { buttons.forEach(button => button.disabled = false); }
+  }
+
+  login.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(login));
+    perform(async () => {
+      const session = await api('POST', '/auth/login', fields);
+      token = session.access_token;
+      login.reset();
+      login.hidden = true;
+      workspace.hidden = false;
+      document.getElementById('account').textContent = 'Мои заметки · ' + fields.login;
+      await loadNotes();
+    });
+  });
+
+  compose.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(compose));
+    perform(async () => {
+      await api('POST', '/api/data', fields, true);
+      compose.reset();
+      await loadNotes();
+      status.textContent = 'Заметка сохранена.';
+    });
+  });
+
+  document.getElementById('refresh').onclick = () => perform(loadNotes);
+  document.getElementById('logout').onclick = () => {
+    signOut();
+    status.textContent = 'Ты вышел из аккаунта.';
+  };
+  document.getElementById('anonymous').onclick = () => perform(async () => {
+    try { await api('GET', '/api/data'); }
+    catch (error) {
+      if (error.message.includes('401')) {
+        status.textContent = 'Сервер отклонил запрос без токена. Так и должно быть.';
+        return;
+      }
+      throw error;
+    }
+    status.textContent = 'Сервер ошибочно разрешил доступ без входа.';
+  });
+</script>
+</body>
+</html>

@@ -67,4 +67,11 @@ class NotesApiTest {
     @Test void rejectsBlankNote() throws Exception {
         assertEquals(400, send("/api/data", Map.of("text", " "), login("student")).statusCode());
     }
+
+    @Test void servesNotesPage() throws Exception {
+        var page = send("/", null, null);
+        assertEquals(200, page.statusCode());
+        assertEquals("text/html; charset=UTF-8", page.headers().firstValue("Content-Type").orElseThrow());
+        assertTrue(page.body().contains("<title>Личные заметки</title>"));
+    }
 }

@@ -175,6 +175,10 @@ public final class NotesApi {
             try {
                 String method = exchange.getRequestMethod();
                 switch (exchange.getRequestURI().getPath()) {
+                    case "/" -> {
+                        if ("GET".equals(method)) showPage(exchange);
+                        else methodNotAllowed(exchange, "GET");
+                    }
                     case "/auth/login" -> {
                         if ("POST".equals(method)) login(exchange);
                         else methodNotAllowed(exchange, "POST");
@@ -201,6 +205,21 @@ public final class NotesApi {
     private static void methodNotAllowed(HttpExchange exchange, String allowed) throws IOException {
         exchange.getResponseHeaders().set("Allow", allowed);
         error(exchange, 405, "Method not allowed");
+    }
+
+    private static void showPage(HttpExchange exchange) throws IOException {
+        try (var page = NotesApi.class.getResourceAsStream("/index.html")) {
+            if (page == null) {
+                error(exchange, 500, "Page resource missing");
+                return;
+            }
+            byte[] body = page.readAllBytes();
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+        }
     }
 
     public static void main(String[] args) throws Exception {
