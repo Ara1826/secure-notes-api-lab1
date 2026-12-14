@@ -39,3 +39,16 @@ curl -i http://127.0.0.1:5000/api/data
 - Сервер экранирует HTML-символы в тексте заметок при выдаче. Ответы идут как application/json с nosniff.
 - Команда `mvn verify spotbugs:check` запускает тесты и анализ Java-кода. GitHub Actions дополнительно проверяет зависимости OWASP Dependency-Check и сохраняет отчёты в артефакты. [Запуски CI](https://github.com/Ara1826/secure-notes-api-lab1/actions/workflows/ci.yml).
 - Первый запуск выявил CVE-2026-54515 в Jackson 2.21.4. Зависимость обновлена до 2.21.10. [Запись NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-54515).
+
+
+## Результаты проверок
+
+Четыре HTTP-теста прошли. SpotBugs сообщил total_bugs=0. OWASP Dependency-Check проверил 11 зависимостей и сообщил Vulnerabilities Found=0.
+
+[Успешный запуск с отчётами](https://github.com/Ara1826/secure-notes-api-lab1/actions/runs/49280579921).
+
+![Страница GitHub Actions](evidence/ci-page.png)
+
+![Отчёт SpotBugs из артефактов CI](evidence/sast-report.png)
+
+![Отчёт Dependency-Check из артефактов CI](evidence/sca-report.png)
