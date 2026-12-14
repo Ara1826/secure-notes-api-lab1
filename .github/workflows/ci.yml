@@ -20,8 +20,10 @@ jobs:
           echo '### SpotBugs and API tests passed' >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare dependencies
         run: |
-          mvn -B dependency:copy-dependencies -DincludeScope=runtime
           mkdir -p reports .odc-data
+          mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.9.0:tree -Dscope=runtime -DoutputType=json -DoutputFile=reports/dependency-tree.json
+          mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.9.0:tree -Dscope=runtime -DoutputFile=reports/dependency-tree.txt
+          mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy-dependencies -DincludeScope=runtime
           echo "ODC_WEEK=$(date -u +'%G-%V')" >> "$GITHUB_ENV"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -37,6 +39,13 @@ jobs:
             --out /report --format HTML --format JSON --failOnCVSS 9 \
             --nvdDatafeed 'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'
           jq -r '.dependencies | "Artifacts scanned: \(length). Reported vulnerabilities: \([.[] | .vulnerabilities[]?] | length)."' reports/dependency-check-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify complete analysis coverage
+        run: |
+          python3 scripts/check_coverage.py
+          echo '### Analysis coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+          cat reports/coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
         with:

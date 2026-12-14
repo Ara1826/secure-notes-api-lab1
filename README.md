@@ -43,6 +43,8 @@ curl -i http://127.0.0.1:5000/api/data
 
 ## Результаты проверок
 
+Охват основного кода и библиотек подтверждается отдельным шагом Verify complete analysis coverage. Он сравнивает все скомпилированные классы приложения с ClassStats отчёта SpotBugs. Полное дерево compile/runtime-зависимостей Maven, включая транзитивные, сравнивается с JAR-файлами в отчёте Dependency-Check, а содержимое файлов сверяется по SHA-256. Любое расхождение завершает CI ошибкой. Файлы dependency-tree.txt, dependency-tree.json и coverage.txt доступны в артефактах запуска. В выбранный охват входят код и зависимости работающего приложения. JUnit относится к тестовому окружению.
+
 Четыре HTTP-теста прошли. SpotBugs сообщил total_bugs=0. OWASP Dependency-Check проверил 11 зависимостей и сообщил Vulnerabilities Found=0.
 
 [Успешный запуск с отчётами](https://github.com/Ara1826/secure-notes-api-lab1/actions/runs/49280579921).
